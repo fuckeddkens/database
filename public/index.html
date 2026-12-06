@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NFT-кейсы</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#1a1224;--sf:#271a36;--sf2:#33234a;--tx:#f4ecff;--mu:#a597bb;--ac:#ffb547;--ac-tx:#2b1800;--ok:#7fe0b0;--er:#ff7a8a;--r1:#9aa3b5;--r2:#7fd6ff;--r3:#c08bff;--r4:#ffb547;
+--fd:'Unbounded','Trebuchet MS',sans-serif;--fb:'Manrope',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font:500 15px/1.4 var(--fb);padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+#app{max-width:520px;margin:0 auto;min-height:100%;padding:14px 14px 92px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+h1{font:700 18px var(--fd)}
+.bal{background:var(--sf);border-radius:999px;padding:8px 14px;font-weight:700}
+h2{font:700 15px var(--fd);margin:18px 0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.case{background:var(--sf);border-radius:18px;padding:14px 10px;text-align:center;border:0;color:var(--tx);font:inherit;cursor:pointer;transition:transform .12s}
+.case:active{transform:scale(.97)}
+.case .em{font-size:46px;display:block;margin-bottom:6px}
+.case b{display:block}
+.price{display:inline-block;margin-top:8px;background:var(--ac);color:var(--ac-tx);border-radius:999px;padding:4px 12px;font-weight:700}
+.off{opacity:.45}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--sf);display:flex;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0));max-width:520px;margin:0 auto;border-radius:20px 20px 0 0}
+nav button{flex:1;background:none;border:0;color:var(--mu);font:600 12px var(--fb);padding:6px 0;cursor:pointer}
+nav button span{display:block;font-size:20px}
+nav button.on{color:var(--ac)}
+button.btn{background:var(--ac);color:var(--ac-tx);border:0;border-radius:14px;padding:13px 16px;font:700 15px var(--fb);width:100%;cursor:pointer}
+button.btn:disabled{opacity:.5}
+button.ghost{background:var(--sf2);color:var(--tx)}
+button.danger{background:none;color:var(--er);border:0;font:600 13px var(--fb);cursor:pointer}
+.seg{display:flex;background:var(--sf);border-radius:14px;padding:4px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:none;color:var(--mu);padding:9px 4px;border-radius:11px;font:700 13px var(--fb);cursor:pointer}
+.seg button.on{background:var(--sf2);color:var(--tx)}
+input{width:100%;background:var(--sf);border:2px solid var(--sf2);border-radius:12px;color:var(--tx);padding:11px 12px;font:600 15px var(--fb);margin-bottom:10px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center}
+.card{background:var(--sf);border-radius:16px;padding:14px;margin-bottom:10px}
+.mu{color:var(--mu);font-size:13px}
+.item{display:flex;align-items:center;gap:10px;background:var(--sf);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.item .em{font-size:28px}
+.item .g{flex:1;min-width:0}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.modal{position:fixed;inset:0;background:rgba(10,5,16,.86);z-index:10;display:flex;flex-direction:column;justify-content:flex-end}
+.sheet{background:var(--bg);border-radius:22px 22px 0 0;padding:18px 14px calc(18px + env(safe-area-inset-bottom,0));max-height:92%;overflow:auto;max-width:520px;width:100%;margin:0 auto}
+.win{position:relative;overflow:hidden;background:var(--sf);border-radius:16px;margin:14px 0;height:120px}
+.win::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--ac)}
+.strip{display:flex;gap:8px;padding:10px 0;will-change:transform}
+.tile{flex:0 0 96px;height:100px;border-radius:12px;background:var(--sf2);display:flex;flex-direction:column;align-items:center;justify-content:center;border-bottom:4px solid var(--r1);font-size:36px}
+.tile small{font-size:11px;color:var(--mu);margin-top:2px}
+.ed-row{display:grid;grid-template-columns:44px 1fr 62px 62px 26px;gap:6px;align-items:center}
+.ed-row input{margin:0;padding:9px 8px;font-size:14px}
+#toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0));transform:translateX(-50%);background:var(--sf2);padding:10px 16px;border-radius:12px;z-index:20;font-weight:700;display:none}
+@media (prefers-reduced-motion:reduce){.case{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+/* ---------- API-слой ----------
+   Открытый через file:// файл работает в демо-режиме. На сервере все запросы идут на /api
+   с подписью tg.initData, а результат открытия кейса, баланс и права админа считает бэкенд. */
+const DEMO = location.protocol === 'file:';
+async function api(path, body) {
+  if (DEMO) return null;
+  const r = await fetch('/api' + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': tg ? tg.initData : '' },
+    body: JSON.stringify(body || {})
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const msg = typeof j.detail === 'string' ? j.detail : 'Ошибка сервера'; toast(msg); throw new Error(msg); }
+  return j;
+}
+async function loadMe() {
+  const me = await api('/me');
+  if (me) { S.balance = me.balance; S.isAdmin = me.is_admin; S.inv = me.inv; S.cases = me.cases; }
+}
+
+/* ---------- Демо-данные ---------- */
+const S = {
+  tab: 'cases', dep: 'stars', balance: 500, isAdmin: true,
+  inv: [],
+  cases: [
+    { id: 1, name: 'Старт', emoji: '📦', price: 50, on: true, items: [
+      { n: 'Плюшевый мишка', e: '🧸', v: 20, w: 50 }, { n: 'Роза', e: '🌹', v: 40, w: 30 },
+      { n: 'Торт', e: '🎂', v: 80, w: 15 }, { n: 'Кубок', e: '🏆', v: 400, w: 5 } ] },
+    { id: 2, name: 'Редкие', emoji: '💎', price: 200, on: true, items: [
+      { n: 'Кольцо', e: '💍', v: 120, w: 55 }, { n: 'Ракета', e: '🚀', v: 260, w: 30 },
+      { n: 'Корона', e: '👑', v: 700, w: 12 }, { n: 'Алмаз', e: '💎', v: 2500, w: 3 } ] }
+  ]
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 2200); }
+function color(it, c) { const tot = c.items.reduce((a, i) => a + i.w, 0), p = it.w / tot * 100; return p < 5 ? 'var(--r4)' : p < 15 ? 'var(--r3)' : p < 35 ? 'var(--r2)' : 'var(--r1)'; }
+function pct(it, c) { const tot = c.items.reduce((a, i) => a + i.w, 0); return tot ? (it.w / tot * 100).toFixed(1) : '0'; }
+
+/* ---------- Рендер ---------- */
+function render() {
+  const tabs = [['cases', '🎁', 'Кейсы'], ['inv', '🎒', 'Инвентарь'], ['bal', '💰', 'Баланс']];
+  if (S.isAdmin) tabs.push(['adm', '⚙️', 'Админ']);
+  $('#app').innerHTML = `<header><h1>NFT-кейсы</h1><div class="bal">⭐ ${S.balance}</div></header>` + view() +
+    `<nav>${tabs.map(t => `<button data-t="${t[0]}" class="${S.tab === t[0] ? 'on' : ''}"><span>${t[1]}</span>${t[2]}</button>`).join('')}</nav>`;
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
+  bind();
+}
+function view() {
+  if (S.tab === 'cases') return `<div class="grid">${S.cases.filter(c => c.on).map(c =>
+    `<button class="case" data-open="${c.id}"><span class="em">${esc(c.emoji)}</span><b>${esc(c.name)}</b><span class="price">⭐ ${c.price}</span></button>`).join('')}</div>` +
+    (S.cases.some(c => c.on) ? '' : '<p class="mu">Кейсов пока нет. Загляните позже.</p>');
+  if (S.tab === 'inv') return S.inv.length ? S.inv.map((it, i) =>
+    `<div class="item"><span class="em">${esc(it.e)}</span><div class="g"><b>${esc(it.n)}</b><div class="mu">≈ ⭐ ${it.v}</div></div>
+     <button class="danger" data-sell="${i}" style="color:var(--ok)">Продать</button><button class="danger" data-wd="${i}" style="color:var(--ac)">Вывести</button></div>`).join('')
+    : '<p class="mu">Здесь появятся выигранные NFT. Откройте первый кейс.</p>';
+  if (S.tab === 'bal') return depView();
+  if (S.tab === 'adm') return admView();
+}
+function depView() {
+  const seg = `<div class="seg">${[['stars', 'Stars'], ['nft', 'NFT']].map(d => `<button data-d="${d[0]}" class="${S.dep === d[0] ? 'on' : ''}">${d[1]}</button>`).join('')}</div>`;
+  if (S.dep === 'stars') return seg + `<div class="grid">${[50, 100, 250, 500].map(n => `<button class="case" data-stars="${n}"><b>⭐ ${n}</b></button>`).join('')}</div>`;
+  return seg + `<div class="card"><b>Пополнение NFT</b><p class="mu" style="margin:6px 0 12px">Отправьте подарок на аккаунт бота, затем нажмите «Проверить». Баланс зачислится по оценочной стоимости.</p></div><button class="btn" id="chkNft">Проверить поступление</button>`;
+}
+function admView() {
+  return `<button class="btn" data-edit="new" style="margin-bottom:12px">Создать кейс</button>` + S.cases.map(c =>
+    `<div class="item"><span class="em">${esc(c.emoji)}</span><div class="g"><b>${esc(c.name)}</b><div class="mu">⭐ ${c.price} · ${c.items.length} NFT · ${c.on ? 'включён' : 'выключен'}</div></div>
+     <button class="danger" data-edit="${c.id}" style="color:var(--ac)">Изменить</button><button class="danger" data-del="${c.id}">Удалить</button></div>`).join('');
+}
+function bind() {
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openCase(+b.dataset.open));
+  document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { S.dep = b.dataset.d; render(); });
+  document.querySelectorAll('[data-sell]').forEach(b => b.onclick = async () => {
+    const i = +b.dataset.sell, it = S.inv[i];
+    try { const r = await api('/sell', { id: it.id }); S.inv.splice(i, 1); S.balance = r ? r.balance : S.balance + it.v; toast('Продано за ⭐ ' + it.v); render(); } catch (e) {}
+  });
+  document.querySelectorAll('[data-wd]').forEach(b => b.onclick = async () => {
+    const i = +b.dataset.wd, it = S.inv[i];
+    try { await api('/withdraw', { id: it.id }); S.inv.splice(i, 1); toast('Заявка на вывод создана'); render(); } catch (e) {}
+  });
+  document.querySelectorAll('[data-stars]').forEach(b => b.onclick = async () => {
+    const r = await api('/invoice/stars', { amount: +b.dataset.stars }); // сервер возвращает { link } из createInvoiceLink (XTR)
+    if (r && r.link && tg) tg.openInvoice(r.link, st => { if (st === 'paid') { toast('Оплачено'); setTimeout(async () => { try { await loadMe(); render(); } catch (e) {} }, 1500); } });
+    else toast('Демо: подключите бэкенд для оплаты Stars');
+  });
+  const cn = $('#chkNft'); if (cn) cn.onclick = async () => { const r = await api('/deposit/nft/check'); toast(r ? r.message : 'Демо: подключите бэкенд'); };
+  document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editCase(b.dataset.edit));
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const c = S.cases.find(x => x.id === +b.dataset.del);
+    if (confirm('Удалить кейс «' + c.name + '»?')) { try { await api('/admin/case/delete', { id: c.id }); S.cases = S.cases.filter(x => x !== c); render(); } catch (e) {} }
+  });
+}
+
+/* ---------- Открытие кейса ---------- */
+function modal(html) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet">${html}</div>`; document.body.appendChild(m); return m; }
+function openCase(id) {
+  const c = S.cases.find(x => x.id === id);
+  const m = modal(`<h2 style="margin-top:0">${esc(c.emoji)} ${esc(c.name)}</h2>
+    <div class="win"><div class="strip" id="strip"></div></div>
+    <button class="btn" id="go">Открыть за ⭐ ${c.price}</button>
+    <h2>Что внутри</h2>${c.items.map(it => `<div class="item"><span class="em">${esc(it.e)}</span><div class="g"><b>${esc(it.n)}</b><div class="mu">≈ ⭐ ${it.v}</div></div><span class="mu"><i class="dot" style="background:${color(it, c)}"></i>${pct(it, c)}%</span></div>`).join('')}
+    <button class="btn ghost" id="close" style="margin-top:6px">Закрыть</button>`);
+  const strip = m.querySelector('#strip'); let busy = false;
+  const tile = it => `<div class="tile" style="border-color:${color(it, c)}">${esc(it.e)}<small>${esc(it.n)}</small></div>`;
+  const pick = () => { let r = Math.random() * c.items.reduce((a, i) => a + i.w, 0); for (const i of c.items) { if ((r -= i.w) < 0) return i; } return c.items[0]; };
+  strip.innerHTML = Array.from({ length: 12 }, pick).map(tile).join('');
+  m.querySelector('#close').onclick = () => { if (!busy) m.remove(); render(); };
+  m.querySelector('#go').onclick = async () => {
+    if (busy) return;
+    if (S.balance < c.price) return toast('Не хватает ⭐ ' + (c.price - S.balance));
+    busy = true; m.querySelector('#go').disabled = true;
+    let win, invId = null;
+    try {
+      const r = await api('/case/open', { id: c.id });
+      if (r) { win = r.item; invId = r.inv_id; S.balance = r.balance; } else { win = pick(); S.balance -= c.price; }
+    } catch (e) { busy = false; m.querySelector('#go').disabled = false; return; }
+    $('.bal').textContent = '⭐ ' + S.balance;
+    const N = 40, W = 104, at = 32, seq = Array.from({ length: N }, pick); seq[at] = win;
+    strip.style.transition = 'none'; strip.style.transform = 'translateX(0)'; strip.innerHTML = seq.map(tile).join('');
+    const half = strip.parentElement.clientWidth / 2, off = at * W + 48 - half + (Math.random() * 60 - 30);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const fast = matchMedia('(prefers-reduced-motion:reduce)').matches;
+      strip.style.transition = fast ? 'none' : 'transform 5s cubic-bezier(.12,.7,.1,1)'; strip.style.transform = `translateX(${-off}px)`;
+      setTimeout(() => { S.inv.push({ ...win, id: invId }); busy = false; m.querySelector('#go').disabled = false; if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); toast(`Выпало: ${win.e} ${win.n}`); }, fast ? 100 : 5200);
+    }));
+  };
+}
+
+/* ---------- Редактор кейсов (админ) ---------- */
+function editCase(id) {
+  const isNew = id === 'new';
+  const c = isNew ? { id: Date.now(), name: '', emoji: '🎁', price: 100, on: true, items: [{ n: '', e: '🎁', v: 100, w: 50 }] } : JSON.parse(JSON.stringify(S.cases.find(x => x.id === +id)));
+  const m = modal('');
+  const draw = () => {
+    m.querySelector('.sheet').innerHTML = `<h2 style="margin-top:0">${isNew ? 'Новый кейс' : 'Изменить кейс'}</h2>
+      <div class="row"><input id="ce" value="${esc(c.emoji)}" style="width:64px;text-align:center" aria-label="Иконка"><input id="cn" value="${esc(c.name)}" placeholder="Название кейса" aria-label="Название"></div>
+      <input id="cp" type="number" value="${c.price}" placeholder="Цена в ⭐" aria-label="Цена">
+      <label class="row" style="margin-bottom:12px"><input type="checkbox" id="co" ${c.on ? 'checked' : ''} style="width:auto;margin:0"> Кейс включён</label>
+      <h2>NFT в кейсе</h2><p class="mu" style="margin-bottom:8px">Иконка · название · цена ⭐ · вес. Шанс = вес / сумма весов.</p>
+      ${c.items.map((it, i) => `<div class="ed-row" style="margin-bottom:6px"><input data-f="e" data-i="${i}" value="${esc(it.e)}"><input data-f="n" data-i="${i}" value="${esc(it.n)}" placeholder="Название"><input data-f="v" data-i="${i}" type="number" value="${it.v}"><input data-f="w" data-i="${i}" type="number" value="${it.w}"><button class="danger" data-rm="${i}" aria-label="Убрать">✕</button></div><div class="mu" style="margin:-2px 0 8px 50px">${pct(it, c)}%</div>`).join('')}
+      <button class="btn ghost" id="addIt" style="margin-bottom:10px">Добавить NFT</button>
+      <button class="btn" id="save">Сохранить</button><button class="btn ghost" id="cancel" style="margin-top:8px">Отмена</button>`;
+    const sync = () => { c.emoji = m.querySelector('#ce').value || '🎁'; c.name = m.querySelector('#cn').value; c.price = +m.querySelector('#cp').value; c.on = m.querySelector('#co').checked;
+      m.querySelectorAll('[data-f]').forEach(inp => { const it = c.items[+inp.dataset.i], f = inp.dataset.f; it[f] = (f === 'v' || f === 'w') ? +inp.value : inp.value; }); };
+    m.querySelectorAll('[data-f]').forEach(inp => inp.onchange = () => { sync(); draw(); });
+    m.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { sync(); c.items.splice(+b.dataset.rm, 1); draw(); });
+    m.querySelector('#addIt').onclick = () => { sync(); c.items.push({ n: '', e: '🎁', v: 50, w: 10 }); draw(); };
+    m.querySelector('#cancel').onclick = () => m.remove();
+    m.querySelector('#save').onclick = async () => {
+      sync();
+      if (!c.name.trim()) return toast('Введите название кейса');
+      if (!(c.price > 0)) return toast('Цена должна быть больше нуля');
+      if (!c.items.length || c.items.some(i => !i.n.trim() || !(i.w > 0))) return toast('У каждого NFT нужны название и вес больше нуля');
+      try { const sv = await api('/admin/case/save', c); if (sv) c.id = sv.id; } catch (e) { return; }
+      if (isNew) S.cases.push(c); else S.cases[S.cases.findIndex(x => x.id === c.id)] = c;
+      m.remove(); render(); toast('Сохранено');
+    };
+  };
+  draw();
+}
+(async () => {
+  if (!DEMO) { S.isAdmin = false; S.cases = []; S.inv = []; S.balance = 0; }
+  try { await loadMe(); } catch (e) {}
+  render();
+})();
+</script>
+</body>
+</html>
