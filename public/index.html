@@ -81,7 +81,7 @@ async function api(path, body) {
 }
 async function loadMe() {
   const me = await api('/me');
-  if (me) { S.balance = me.balance; S.isAdmin = me.is_admin; S.inv = me.inv; S.cases = me.cases; }
+  if (me) { S.balance = me.balance; S.isAdmin = me.is_admin; S.inv = me.inv; S.cases = me.cases; S.starUsd = me.star_usd || 0.02; }
 }
 
 /* ---------- Демо-данные ---------- */
@@ -124,9 +124,14 @@ function view() {
   if (S.tab === 'adm') return admView();
 }
 function depView() {
-  const seg = `<div class="seg">${[['stars', 'Stars'], ['nft', 'NFT']].map(d => `<button data-d="${d[0]}" class="${S.dep === d[0] ? 'on' : ''}">${d[1]}</button>`).join('')}</div>`;
+  const seg = `<div class="seg">${[['stars', 'Stars'], ['crypto', 'Крипта']].map(d => `<button data-d="${d[0]}" class="${S.dep === d[0] ? 'on' : ''}">${d[1]}</button>`).join('')}</div>`;
   if (S.dep === 'stars') return seg + `<div class="grid">${[50, 100, 250, 500].map(n => `<button class="case" data-stars="${n}"><b>⭐ ${n}</b></button>`).join('')}</div>`;
-  return seg + `<div class="card"><b>Пополнение NFT</b><p class="mu" style="margin:6px 0 12px">Отправьте подарок на аккаунт бота, затем нажмите «Проверить». Баланс зачислится по оценочной стоимости.</p></div><button class="btn" id="chkNft">Проверить поступление</button>`;
+  const coin = S.coin || 'TON';
+  return seg + `<div class="seg">${['TON', 'USDT'].map(c => `<button data-coin="${c}" class="${coin === c ? 'on' : ''}">${c}</button>`).join('')}</div>
+    <input id="amt" type="number" inputmode="decimal" min="1" step="0.5" placeholder="Сумма в долларах, от $1">
+    <p class="mu" id="rate" style="margin:-4px 0 10px"></p>
+    <button class="btn" id="payCrypto">Создать счёт</button>
+    <p class="mu" style="margin-top:10px">Оплата через @CryptoBot. Баланс пополнится автоматически после подтверждения сети.</p>`;
 }
 function admView() {
   return `<button class="btn" data-edit="new" style="margin-bottom:12px">Создать кейс</button>` + S.cases.map(c =>
@@ -149,7 +154,16 @@ function bind() {
     if (r && r.link && tg) tg.openInvoice(r.link, st => { if (st === 'paid') { toast('Оплачено'); setTimeout(async () => { try { await loadMe(); render(); } catch (e) {} }, 1500); } });
     else toast('Демо: подключите бэкенд для оплаты Stars');
   });
-  const cn = $('#chkNft'); if (cn) cn.onclick = async () => { const r = await api('/deposit/nft/check'); toast(r ? r.message : 'Демо: подключите бэкенд'); };
+  document.querySelectorAll('[data-coin]').forEach(b => b.onclick = () => { S.coin = b.dataset.coin; document.querySelectorAll('[data-coin]').forEach(x => x.classList.toggle('on', x === b)); });
+  const am = $('#amt'); if (am) am.oninput = () => { const v = parseFloat(am.value); $('#rate').textContent = v >= 1 ? '≈ ⭐ ' + Math.floor(v / (S.starUsd || 0.02)) : ''; };
+  const pc = $('#payCrypto'); if (pc) pc.onclick = async () => {
+    const amount = parseFloat($('#amt').value);
+    if (!(amount >= 1)) return toast('Минимальная сумма: $1');
+    try {
+      const r = await api('/invoice/crypto', { coin: S.coin || 'TON', amount_usd: amount });
+      if (r && r.link && tg) { r.link.startsWith('https://t.me') ? tg.openTelegramLink(r.link) : tg.openLink(r.link); } else toast('Демо: подключите бэкенд для оплаты криптой');
+    } catch (e) {}
+  };
   document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editCase(b.dataset.edit));
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     const c = S.cases.find(x => x.id === +b.dataset.del);
@@ -224,6 +238,9 @@ function editCase(id) {
   };
   draw();
 }
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !DEMO && !document.querySelector('.modal')) loadMe().then(render).catch(() => {});
+});
 (async () => {
   if (!DEMO) { S.isAdmin = false; S.cases = []; S.inv = []; S.balance = 0; }
   try { await loadMe(); } catch (e) {}
