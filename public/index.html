@@ -12,7 +12,7 @@
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{background:var(--bg);color:var(--tx);font:500 15px/1.4 var(--fb);padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
-#app{max-width:520px;margin:0 auto;min-height:100%;padding:14px 14px 92px}
+#app{max-width:520px;margin:0 auto;min-height:100%;padding:14px 14px 80px}
 header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
 h1{font:700 18px var(--fd)}
 .bal{background:var(--sf);border-radius:999px;padding:8px 14px;font-weight:700}
@@ -24,7 +24,7 @@ h2{font:700 15px var(--fd);margin:18px 0 10px}
 .case b{display:block}
 .price{display:inline-block;margin-top:8px;background:var(--ac);color:var(--ac-tx);border-radius:999px;padding:4px 12px;font-weight:700}
 .off{opacity:.45}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--sf);display:flex;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0));max-width:520px;margin:0 auto;border-radius:20px 20px 0 0}
+nav{position:sticky;top:0;z-index:5;background:var(--sf);display:flex;padding:6px;margin:0 0 14px;border-radius:16px;box-shadow:0 0 0 8px var(--bg)}
 nav button{flex:1;background:none;border:0;color:var(--mu);font:600 12px var(--fb);padding:6px 0;cursor:pointer}
 nav button span{display:block;font-size:20px}
 nav button.on{color:var(--ac)}
@@ -45,7 +45,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-off
 .item .g{flex:1;min-width:0}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
 .modal{position:fixed;inset:0;background:rgba(10,5,16,.86);z-index:10;display:flex;flex-direction:column;justify-content:flex-end}
-.sheet{background:var(--bg);border-radius:22px 22px 0 0;padding:18px 14px calc(18px + env(safe-area-inset-bottom,0));max-height:92%;overflow:auto;max-width:520px;width:100%;margin:0 auto}
+.sheet{background:var(--bg);border-radius:22px 22px 0 0;padding:18px 14px calc(72px + env(safe-area-inset-bottom,0));max-height:92%;overflow:auto;max-width:520px;width:100%;margin:0 auto}
 .win{position:relative;overflow:hidden;background:var(--sf);border-radius:16px;margin:14px 0;height:120px}
 .win::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--ac)}
 .strip{display:flex;gap:8px;padding:10px 0;will-change:transform}
@@ -107,8 +107,8 @@ function pct(it, c) { const tot = c.items.reduce((a, i) => a + i.w, 0); return t
 function render() {
   const tabs = [['cases', '🎁', 'Кейсы'], ['inv', '🎒', 'Инвентарь'], ['bal', '💰', 'Баланс']];
   if (S.isAdmin) tabs.push(['adm', '⚙️', 'Админ']);
-  $('#app').innerHTML = `<header><h1>NFT-кейсы</h1><div class="bal">⭐ ${S.balance}</div></header>` + view() +
-    `<nav>${tabs.map(t => `<button data-t="${t[0]}" class="${S.tab === t[0] ? 'on' : ''}"><span>${t[1]}</span>${t[2]}</button>`).join('')}</nav>`;
+  $('#app').innerHTML = `<header><h1>NFT-кейсы</h1><div class="bal">⭐ ${S.balance}</div></header>` +
+    `<nav>${tabs.map(t => `<button data-t="${t[0]}" class="${S.tab === t[0] ? 'on' : ''}"><span>${t[1]}</span>${t[2]}</button>`).join('')}</nav>` + view();
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
   bind();
 }
