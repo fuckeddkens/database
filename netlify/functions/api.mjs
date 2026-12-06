@@ -1,4 +1,5 @@
 import { neon } from '@neondatabase/serverless';
+import crypto from 'node:crypto';
 import { HttpError, checkInitData, cleanCase, randomHex, roll, seedHash } from '../lib/core.mjs';
 
 /* ---------- БД ---------- */
@@ -53,6 +54,7 @@ const tgApi = async (method, payload) => {
   });
   return r.json();
 };
+const starUsd = () => Number(process.env.STAR_PRICE_USD) || 0.02; // сколько $ стоит 1 ⭐ баланса
 const admins = () => new Set((process.env.ADMIN_IDS || '').split(',').map((s) => s.trim()).filter(Boolean));
 const notifyAdmins = async (text) => { for (const a of admins()) await tgApi('sendMessage', { chat_id: a, text }).catch(() => {}); };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
@@ -72,7 +74,7 @@ const routes = {
       if (r.iname !== null) c.items.push({ n: r.iname, e: r.iemoji, v: r.ivalue, w: r.iweight });
     }
     const inv = await sql`SELECT id, name, emoji, value FROM inventory WHERE user_id = ${uid} AND status = 'owned' ORDER BY id DESC`;
-    return { balance: u.balance, is_admin: isAdmin, cases, inv: inv.map((i) => ({ id: i.id, n: i.name, e: i.emoji, v: i.value })) };
+    return { balance: u.balance, is_admin: isAdmin, star_usd: starUsd(), cases, inv: inv.map((i) => ({ id: i.id, n: i.name, e: i.emoji, v: i.value })) };
   },
 
   async '/case/open'(tg, b) {
@@ -127,9 +129,22 @@ const routes = {
     return { link: r.result };
   },
 
-  async '/deposit/nft/check'() {
-    // Бот не принимает подарки как обычный аккаунт: нужен Business-аккаунт или юзербот.
-    return { message: 'Автоприём NFT ещё не подключён. Напишите администратору.' };
+  async '/invoice/crypto'(tg, b) {
+    if (!process.env.CRYPTOBOT_TOKEN) throw new HttpError(503, 'Оплата криптой не настроена');
+    const coin = b.coin, usd = Number(b.amount_usd);
+    if (!['TON', 'USDT'].includes(coin) || !(usd >= 1 && usd <= 10000)) throw new HttpError(400, 'Некорректная сумма (от $1)');
+    const stars = Math.floor(usd / starUsd());
+    if (stars < 1) throw new HttpError(400, 'Слишком маленькая сумма');
+    const base = process.env.CRYPTOBOT_TESTNET === 'true' ? 'https://testnet-pay.crypt.bot' : 'https://pay.crypt.bot';
+    const r = await fetch(`${base}/api/createInvoice`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'Crypto-Pay-API-Token': process.env.CRYPTOBOT_TOKEN },
+      body: JSON.stringify({ currency_type: 'fiat', fiat: 'USD', accepted_assets: coin, amount: usd.toFixed(2),
+        description: `Пополнение на ${stars} ⭐`, payload: `${tg.id}:${stars}`, expires_in: 3600 }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) { console.error('cryptobot', JSON.stringify(d)); throw new HttpError(502, 'Не удалось создать счёт'); }
+    return { link: d.result.bot_invoice_url, stars };
   },
 
   async '/fair'(tg) {
@@ -171,6 +186,26 @@ const routes = {
 };
 
 function needAdmin(tg) { if (!admins().has(String(tg.id))) throw new HttpError(403, 'Нет доступа'); }
+
+/* ---------- Вебхук Crypto Pay (CryptoBot) ---------- */
+async function cryptoHook(req) {
+  const token = process.env.CRYPTOBOT_TOKEN;
+  if (!token) throw new HttpError(404, 'Not found');
+  const raw = await req.text();
+  const secret = crypto.createHash('sha256').update(token).digest();
+  const calc = crypto.createHmac('sha256', secret).update(raw).digest('hex');
+  const a = Buffer.from(calc), b = Buffer.from(req.headers.get('crypto-pay-api-signature') || '');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw new HttpError(403, 'forbidden');
+  const d = JSON.parse(raw);
+  if (d.update_type === 'invoice_paid') {
+    const inv = d.payload || {};
+    const [uid, stars] = String(inv.payload || '').split(':');
+    if (/^\d+$/.test(uid || '') && /^\d+$/.test(stars || '') && await credit(uid, Number(stars), 'crypto', `crypto:${inv.invoice_id}`)) {
+      await tgApi('sendMessage', { chat_id: uid, text: `Баланс пополнен на ⭐ ${stars}` }).catch(() => {});
+    }
+  }
+  return json({ ok: true });
+}
 
 /* ---------- Вебхук бота ---------- */
 async function onBot(req, origin) {
@@ -240,6 +275,7 @@ export default async (req) => {
     await ensureSchema();
     if (path === '/bot') return await onBot(req, url.origin);
     if (path === '/setup') return await setup(url);
+    if (path === '/webhook/cryptobot') return await cryptoHook(req);
     if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
     let tg;
     try { tg = checkInitData(req.headers.get('x-telegram-init-data'), process.env.BOT_TOKEN); }
